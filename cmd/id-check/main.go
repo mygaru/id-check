@@ -3,17 +3,20 @@ package main
 import (
 	"flag"
 	"fmt"
-	"github.com/mygaru/id-check/pkg/mtls"
-	"github.com/valyala/fasthttp"
-	"github.com/vharitonsky/iniflags"
 	"log"
 	"net/url"
 	"time"
+
+	"github.com/VictoriaMetrics/metrics"
+	mtls "github.com/mygaru/id-check/pkg/mtls/server"
+	"github.com/valyala/fasthttp"
+	"github.com/vharitonsky/iniflags"
 )
 
 var (
 	forwardTrafficAddr = flag.String("idCheckForwardTrafficAddr", "", "Where you want the Auth MW to forward your request to...")
 	forwardTimeout     = flag.Duration("idCheckForwardTimeout", 5*time.Second, "How long to wait for forwarded request")
+	metricsListenAddr  = flag.String("metricsListenAddr", "", "Plain HTTP address to serve Prometheus metrics on at /metrics, e.g. 127.0.0.1:9100; empty disables it. Keep it off the public network.")
 )
 
 func main() {
@@ -23,6 +26,10 @@ func main() {
 	log.Printf("Initializing...")
 	// :'( empty
 	log.Printf("Initialized.")
+
+	if *metricsListenAddr != "" {
+		go serveMetrics(*metricsListenAddr)
+	}
 
 	mtls.RunServer(requestHandler)
 }
@@ -85,4 +92,19 @@ func logAllFlags() {
 	flag.VisitAll(func(f *flag.Flag) {
 		log.Printf("FLAG: --%s=%s", f.Name, f.Value)
 	})
+}
+
+func serveMetrics(addr string) {
+	log.Printf("Serving metrics on http://%s/metrics", addr)
+	err := fasthttp.ListenAndServe(addr, func(ctx *fasthttp.RequestCtx) {
+		if string(ctx.Path()) != "/metrics" {
+			ctx.Error("not found", fasthttp.StatusNotFound)
+			return
+		}
+		ctx.SetContentType("text/plain; version=0.0.4")
+		metrics.WritePrometheus(ctx, true)
+	})
+	if err != nil {
+		log.Fatalf("Failed to serve metrics: %s", err)
+	}
 }
