@@ -35,8 +35,8 @@ type ClientVerifier struct {
 // partner IDs (client cert CNs). An empty list disables the ACL check.
 // The reverse proxy key is read from the PROXY_PASS environment variable;
 // unset means proxy headers are never trusted.
-func NewClientVerifier(aclList string) (*ClientVerifier, error) {
-	return newClientVerifier(aclList, os.Getenv(proxyKeyEnv))
+func NewClientVerifier() (*ClientVerifier, error) {
+	return newClientVerifier(*mtlsAccessControlList, os.Getenv(proxyKeyEnv))
 }
 
 func newClientVerifier(aclList, proxyKey string) (*ClientVerifier, error) {

@@ -32,7 +32,7 @@ process (`log.Fatal`) if startup fails. On startup it:
    the myGaru CA is trusted, never the system roots, so client certs from
    public CAs are rejected.
 2. Loads the server cert (`ReloadServerCert`).
-3. Builds a `ClientVerifier` from `-mtlsAccessControlList` and `PROXY_PASS`.
+3. Builds a `ClientVerifier` (`NewClientVerifier`).
 4. Starts the server cert renewal (if `-mtlsServerCertAutoUpdate`) and
    periodic reload from disk.
 5. Serves with `ClientAuth: tls.RequireAndVerifyClientCert` and
@@ -48,7 +48,7 @@ Runs the per-client checks on a cert that already passed chain verification:
 
 | Function | Use |
 |---|---|
-| `NewClientVerifier(aclList string) (*ClientVerifier, error)` | Builds a verifier. `aclList` is a comma separated list of partner IDs; empty disables the ACL. Reads the reverse proxy key from `PROXY_PASS`. |
+| `NewClientVerifier() (*ClientVerifier, error)` | Builds a verifier from `-mtlsAccessControlList` (comma separated partner IDs; empty disables the ACL) and the reverse proxy key in `PROXY_PASS`. Errors if the ACL list has no IDs in it (e.g. `,`). |
 | `(*ClientVerifier).VerifyConnection(cs tls.ConnectionState) error` | For `tls.Config.VerifyConnection`. Runs on every handshake, **including resumed sessions**. This is the one `RunServer` uses. |
 | `(*ClientVerifier).VerifyPeerCertificate(rawCerts, verifiedChains) error` | For `tls.Config.VerifyPeerCertificate`. Not called on resumed sessions, so a revoked client can keep reconnecting with a session ticket; prefer `VerifyConnection`. Needs `ClientAuth` set to `VerifyClientCertIfGiven` or `RequireAndVerifyClientCert`. |
 | `(*ClientVerifier).VerifyCertViaProxy(ctx *fasthttp.RequestCtx) (cn string, err error)` | For requests forwarded by a trusted reverse proxy; see below. |

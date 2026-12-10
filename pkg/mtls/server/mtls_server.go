@@ -38,7 +38,7 @@ func RunServer(handler fasthttp.RequestHandler) {
 		log.Fatalf("Failed to load server certificate: %s", err)
 	}
 
-	verifier, err := NewClientVerifier(*mtlsAccessControlList)
+	verifier, err := NewClientVerifier()
 	if err != nil {
 		log.Fatalf("Invalid mtlsAccessControlList: %s", err)
 	}

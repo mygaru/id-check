@@ -29,7 +29,7 @@ func testCert(cn string, serial int64) *x509.Certificate {
 func TestClientVerifier(t *testing.T) {
 	withFakeReputation(t, map[int64]string{1: CertStatusGood, 2: CertStatusRevoked, 3: CertStatusUnknown})
 
-	v, err := NewClientVerifier("p1,p2")
+	v, err := newClientVerifier("p1,p2", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestClientVerifier(t *testing.T) {
 }
 
 func TestClientVerifierNoCert(t *testing.T) {
-	v, err := NewClientVerifier("")
+	v, err := newClientVerifier("", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,11 +73,34 @@ func TestClientVerifierNoCert(t *testing.T) {
 func TestClientVerifierNoACL(t *testing.T) {
 	withFakeReputation(t, map[int64]string{1: CertStatusGood})
 
-	v, err := NewClientVerifier("")
+	v, err := newClientVerifier("", "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := v.VerifyConnection(tls.ConnectionState{PeerCertificates: []*x509.Certificate{testCert("anyone", 1)}}); err != nil {
 		t.Fatalf("empty ACL should allow any partner: %v", err)
+	}
+}
+
+func TestNewClientVerifierReadsFlagAndEnv(t *testing.T) {
+	old := *mtlsAccessControlList
+	*mtlsAccessControlList = "p1"
+	t.Cleanup(func() { *mtlsAccessControlList = old })
+	t.Setenv(proxyKeyEnv, "s3cret")
+
+	v, err := NewClientVerifier()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !v.acl.allows("p1") || v.acl.allows("p2") {
+		t.Errorf("ACL not taken from -mtlsAccessControlList: %v", v.acl)
+	}
+	if v.proxyKeyHash == nil {
+		t.Errorf("proxy key not taken from %s", proxyKeyEnv)
+	}
+
+	*mtlsAccessControlList = ","
+	if _, err := NewClientVerifier(); err == nil {
+		t.Error("want error for ACL list with no IDs")
 	}
 }
