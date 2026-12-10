@@ -47,6 +47,8 @@ func newClientVerifier(aclList, proxyKey string) (*ClientVerifier, error) {
 
 	if acl != nil {
 		log.Printf("Client ACL enabled with %d partner IDs", len(acl))
+	} else {
+		log.Printf("WARNING. Client ACL disabled.")
 	}
 
 	v := &ClientVerifier{acl: acl}
